@@ -75,7 +75,7 @@
 </head>
 <body>
   <div class="ring" id="ring"></div>
-  <button id="toggleBtn">Activate JARVIS</button>
+  <button id="toggleBtn">RUN TEJ</button>
   <select id="voiceSelect"></select>
   <div class="screen" id="screen"></div>
 
@@ -97,8 +97,8 @@
         voiceSelect.appendChild(option);
       });
     }
-  
     synth.onvoiceschanged = populateVoices;
+    populateVoices();
 
     function speak(text) {
       if (!synth) return alert("Speech Synthesis not supported on this device.");
@@ -111,7 +111,8 @@
         utter.voice = voices[voiceSelect.value];
       }
 
-      setTimeout(() => synth.speak(utter), 150);
+      // iOS Safari fix: must be triggered after user interaction
+      setTimeout(() => synth.speak(utter), 200);
 
       const p = document.createElement("p");
       p.textContent = text;
@@ -121,6 +122,8 @@
         screen.removeChild(screen.children[0]);
       }
     }
+
+    // Speech Recognition
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       speak("Sorry, your browser does not support speech recognition. Try Chrome on Android.");
@@ -137,19 +140,19 @@
 
     function toggleJARVIS() {
       if (!recognition) {
-        speak("Speech recognition is not available on this browser.");
+        speak("Speech recognition is not available on this browser. You can still use me with text input.");
         return;
       }
       if (!active) {
         active = true;
         ring.classList.add("listening");
-        btn.textContent = "Deactivate JARVIS";
-        speak("Hi, I'm JARVIS. How can I assist you?");
+        btn.textContent = "Deactivate TEJ";
+        speak("Hi, I'm TEJ.");
         recognition.start();
       } else {
         active = false;
         ring.classList.remove("listening");
-        btn.textContent = "Activate JARVIS";
+        btn.textContent = "Activate TEJ";
         speak("Goodbye!");
         recognition.stop();
       }
