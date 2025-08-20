@@ -85,20 +85,30 @@
     const screen = document.getElementById("screen");
     const synth = window.speechSynthesis;
 
+    let voices = [];
+    function loadVoices() {
+      voices = synth.getVoices();
+      if (voices.length === 0) {
+        // iOS/Android loads voices late
+        window.speechSynthesis.onvoiceschanged = () => {
+          voices = synth.getVoices();
+        };
+      }
+    }
+    loadVoices();
+
     function speak(text) {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.rate = 1;
       utter.pitch = 1;
 
-      // Fix: make sure a voice is available
-      const voices = synth.getVoices();
       if (voices.length > 0) {
         utter.voice = voices[0];
       }
 
-      // Delay helps on mobile
-      setTimeout(() => synth.speak(utter), 100);
+      // Delay helps on iOS/Android
+      setTimeout(() => synth.speak(utter), 150);
 
       // Show text on screen
       const p = document.createElement("p");
@@ -232,9 +242,7 @@
 
     // Fix: auto-restart recognition on mobile
     recognition.onend = () => {
-      if (active) {
-        recognition.start();
-      }
+      if (active) recognition.start();
     };
 
     // Stop when tab not visible
@@ -245,10 +253,6 @@
         recognition.start();
       }
     });
-
-    if (!('speechSynthesis' in window)) {
-      alert("Sorry, your device does not support speech synthesis.");
-    }
   </script>
 </body>
 </html>
