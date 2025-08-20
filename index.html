@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>JARVIS AI</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at center, #0f0f0f, #000000 70%);
+      overflow: hidden;
+      color: white;
+      font-family: Arial, sans-serif;
+      font-size: 16px;
+    }
+    .ring {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 6px solid rgba(0, 255, 17, 0.6);
+      box-shadow: 0 0 25px rgba(0, 255, 17, 0.6), 0 0 50px rgba(0, 200, 255, 0.5);
+      animation: pulse 2s infinite;
+      margin-bottom: 20px;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.7; }
+    }
+    .listening {
+      animation: listening 0.6s infinite alternate;
+    }
+    @keyframes listening {
+      from { box-shadow: 0 0 25px rgba(0,255,180,0.9), 0 0 60px rgba(0,255,180,0.6); transform: scale(1.05); }
+      to   { box-shadow: 0 0 40px rgba(0,255,180,1), 0 0 80px rgba(0,255,180,0.9); transform: scale(1.2); }
+    }
+    button {
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      color: white;
+      padding: 15px 30px;  
+      border-radius: 20px;
+      font-size: 20px; 
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: rgba(17, 255, 0, 0.4);
+    }
+    .screen {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      width: 90%;
+      max-width: 300px;
+      min-height: 60px;
+      max-height: 200px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0, 0, 0, 0.5);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      box-shadow: 0 0 10px rgb(255, 255, 255);
+      margin: 10px;
+      box-sizing: border-box;
+    }
+    .screen p {
+      margin: 5px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="ring" id="ring"></div>
+  <button id="toggleBtn">Activate JARVIS</button>
+  <div class="screen" id="screen"></div>
+
+  <script>
+    const ring = document.getElementById("ring");
+    const btn = document.getElementById("toggleBtn");
+    const screen = document.getElementById("screen");
+    const synth = window.speechSynthesis;
+
+    function speak(text) {
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1;
+      utter.pitch = 1;
+
+      // Fix: make sure a voice is available
+      const voices = synth.getVoices();
+      if (voices.length > 0) {
+        utter.voice = voices[0];
+      }
+
+      // Delay helps on mobile
+      setTimeout(() => synth.speak(utter), 100);
+
+      // Show text on screen
+      const p = document.createElement("p");
+      p.textContent = text;
+      screen.appendChild(p);
+      screen.scrollTop = screen.scrollHeight;
+      if (screen.children.length > 20) {
+        screen.removeChild(screen.children[0]);
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
+
+    let active = false;
+    let memory = "";
+
+    function toggleJARVIS() {
+      if (!active) {
+        active = true;
+        ring.classList.add("listening");
+        btn.textContent = "Deactivate JARVIS";
+        speak("Hi, I'm JARVIS. How can I assist you?");
+        recognition.start();
+      } else {
+        active = false;
+        ring.classList.remove("listening");
+        btn.textContent = "Activate JARVIS";
+        speak("Goodbye!");
+        recognition.stop();
+      }
+    }
+
+    btn.addEventListener("click", toggleJARVIS);
+    btn.addEventListener("touchstart", toggleJARVIS);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+      console.log("Heard:", transcript);
+
+      if (transcript.includes("weather in")) {
+        const city = transcript.split("weather in")[1].trim();
+        fetch(`https://wttr.in/${city}?format=%C+%t`)
+          .then(r => r.text())
+          .then(data => speak(`Weather in ${city} is ${data}`))
+          .catch(() => speak("Sorry, I couldn't fetch the weather."));
+      } else if (transcript.startsWith("search")) {
+        const query = transcript.replace(/^search( for)?/, "").trim();
+        if (query) {
+          fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`)
+            .then(r => r.json())
+            .then(data => {
+              if (data.extract) speak(data.extract);
+              else speak("I couldn't find information on that.");
+            })
+            .catch(() => speak("Failed to search Wikipedia."));
+        } else {
+          speak("Please say what you want me to search for.");
+        }
+      } else if (transcript.startsWith("define")) {
+        const word = transcript.replace("define", "").trim();
+        fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
+          .then(r => r.json())
+          .then(data => {
+            if (data[0]?.meanings[0]?.definitions[0]?.definition) {
+              speak(`${word} means ${data[0].meanings[0].definitions[0].definition}`);
+            } else speak("I couldn't find the definition.");
+          });
+      } else if (transcript.startsWith("calculate")) {
+        try {
+          const expr = transcript.replace("calculate", "").trim();
+          const result = eval(expr);
+          speak(`The result is ${result}`);
+        } catch {
+          speak("Invalid calculation.");
+        }
+      } else if (transcript.startsWith("set a timer for")) {
+        const timeMatch = transcript.match(/(\d+)\s*(second|seconds|minute|minutes|hour|hours)/);
+        if (timeMatch) {
+          let [_, value, unit] = timeMatch;
+          value = parseInt(value);
+          let seconds = value;
+
+          if (unit.includes("minute")) seconds *= 60;
+          else if (unit.includes("hour")) seconds *= 3600;
+
+          speak(`Timer set for ${value} ${unit}`);
+          setTimeout(() => speak("Time is up"), seconds * 1000);
+        } else {
+          speak("I couldn't understand the timer duration.");
+        }
+      } else if (transcript.startsWith("remember that")) {
+        memory = transcript.replace("remember that", "").trim();
+        speak("Got it. I will remember that " + memory);
+      } else if (transcript.includes("what do you remember")) {
+        if (memory) speak("I remember that " + memory);
+        else speak("I don't remember anything yet.");
+      } else if (transcript.startsWith("open")) {
+        const site = transcript.replace("open", "").trim().toLowerCase();
+        if (site.includes("youtube")) {
+          speak(`Opening YouTube`);
+          window.open(`https://www.youtube.com`, "_blank");
+        } else if (site.includes("google")) {
+          speak(`Opening Google`);
+          window.open(`https://www.google.com`, "_blank");
+        } else {
+          speak(`Searching for ${site}`);
+          window.open(`https://www.google.com/search?q=${encodeURIComponent(site)}`, "_blank");
+        }
+      } else if (transcript.includes("time")) {
+        const now = new Date();
+        const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        speak(`It is ${time}`);
+      } else if (transcript.includes("date")) {
+        const now = new Date();
+        speak(`Today is ${now.toDateString()}`);
+      } else {
+        speak("I did not understand the command.");
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error("Recognition error", event.error);
+      if (event.error === "not-allowed" || event.error === "permission-denied") {
+        speak("Please allow microphone access.");
+      }
+    };
+
+    // Fix: auto-restart recognition on mobile
+    recognition.onend = () => {
+      if (active) {
+        recognition.start();
+      }
+    };
+
+    // Stop when tab not visible
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        recognition.stop();
+      } else if (active) {
+        recognition.start();
+      }
+    });
+
+    if (!('speechSynthesis' in window)) {
+      alert("Sorry, your device does not support speech synthesis.");
+    }
+  </script>
+</body>
+</html>
